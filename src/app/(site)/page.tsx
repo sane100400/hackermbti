@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import MatrixRain from "@/components/MatrixRain";
 import PersonalInfoForm from "@/components/PersonalInfoForm";
@@ -17,7 +16,6 @@ const emptyScores = (): Record<HackerTypeKey, number> => ({
 });
 
 export default function Home() {
-  const router = useRouter();
   const [stage, setStage] = useState<Stage>("landing");
   const [personalInfo, setPersonalInfo] = useState<{ name: string; studentId: string } | null>(null);
   const [currentQ, setCurrentQ] = useState(0);
@@ -67,13 +65,18 @@ export default function Home() {
         });
         const data = await res.json();
         if (data.id) {
-          setTimeout(() => router.push(`/result/${data.id}`), 2200);
+          setTimeout(() => { window.location.href = `/result/${data.id}`; }, 2200);
           return;
         }
       } catch { /* 저장 실패 시 아래 fallback */ }
 
-      // fallback: 저장 실패해도 결과 페이지로 (ID 없이는 불가하므로 재시도 안내)
-      setTimeout(() => router.push("/"), 2200);
+      // fallback: 저장 실패 시 상태 초기화하여 다시 시도할 수 있도록
+      setTimeout(() => {
+        setStage("landing");
+        setCurrentQ(0);
+        setScores(emptyScores());
+        setLatentCount(0);
+      }, 2200);
     }
   };
 
