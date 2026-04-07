@@ -26,9 +26,7 @@ export default function SharedResultView({ result, scores, isLatent, resultId }:
   const displayGrowthTip = isLatent ? result.latentGrowthTip : result.growthTip;
   const displayQuote = isLatent ? result.latentQuote : result.quote;
 
-  const shareUrl = typeof window !== "undefined"
-    ? `${window.location.origin}/result/${resultId}`
-    : "";
+  const shareUrl = `https://mbti.sshac.kr/result/${resultId}`;
 
   const shareText = `나의 해커 MBTI는 ${result.emoji} "${displayName}" (${displayAlias})!\n"${displayQuote}"\n\n나도 테스트 해보기:`;
 
