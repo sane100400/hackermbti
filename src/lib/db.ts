@@ -43,8 +43,7 @@ function acquireLock(): void {
           continue;
         }
       } catch {
-        // 잠금 파일이 사라진 경우 재시도
-        continue;
+        // 잠금 파일이 사라진 경우 - 타임아웃 체크 후 재시도
       }
 
       if (Date.now() - start > LOCK_TIMEOUT) {
@@ -74,6 +73,7 @@ export function readAll(): Submission[] {
 }
 
 export function insert(data: Omit<Submission, "id" | "created_at">): Submission {
+  ensureDir();
   acquireLock();
   try {
     const all = readAll();
