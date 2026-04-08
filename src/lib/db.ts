@@ -1,10 +1,13 @@
 import fs from "fs";
 import path from "path";
 
-const DB_PATH = path.join(process.cwd(), "data", "submissions.json");
+const DATA_DIR = path.join(process.cwd(), "data");
+const BACKUP_DIR = path.join(DATA_DIR, "backups");
+const DB_PATH = path.join(DATA_DIR, "submissions.json");
 const LOCK_PATH = DB_PATH + ".lock";
 const LOCK_TIMEOUT = 5000; // 5초
 const LOCK_RETRY_INTERVAL = 50; // 50ms
+const MAX_BACKUPS = 50;
 
 export interface Submission {
   id: string;
@@ -17,12 +20,34 @@ export interface Submission {
 }
 
 function ensureDir() {
-  const dir = path.dirname(DB_PATH);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(BACKUP_DIR)) {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_PATH)) {
     fs.writeFileSync(DB_PATH, "[]", "utf-8");
+  }
+}
+
+/** DB 변경 전 백업 생성 (최대 MAX_BACKUPS개 유지) */
+function createBackup(): void {
+  if (!fs.existsSync(DB_PATH)) return;
+  const content = fs.readFileSync(DB_PATH, "utf-8");
+  if (content.trim() === "[]") return; // 빈 DB는 백업 안 함
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const backupPath = path.join(BACKUP_DIR, `submissions_${timestamp}.json`);
+  fs.writeFileSync(backupPath, content, "utf-8");
+
+  // 오래된 백업 정리
+  const backups = fs.readdirSync(BACKUP_DIR)
+    .filter((f) => f.startsWith("submissions_") && f.endsWith(".json"))
+    .sort();
+  while (backups.length > MAX_BACKUPS) {
+    const oldest = backups.shift()!;
+    try { fs.unlinkSync(path.join(BACKUP_DIR, oldest)); } catch { /* ignore */ }
   }
 }
 
@@ -76,6 +101,7 @@ export function insert(data: Omit<Submission, "id" | "created_at">): Submission 
   ensureDir();
   acquireLock();
   try {
+    createBackup();
     const all = readAll();
     const entry: Submission = {
       ...data,
@@ -101,8 +127,10 @@ export function findById(id: string): Submission | null {
 }
 
 export function deleteById(id: string): boolean {
+  ensureDir();
   acquireLock();
   try {
+    createBackup();
     const all = readAll();
     const filtered = all.filter((s) => s.id !== id);
     if (filtered.length === all.length) return false;

@@ -13,6 +13,7 @@ out/
 
 # data (개인정보 포함)
 data/submissions.json
+data/backups/
 
 # debug
 npm-debug.log*
